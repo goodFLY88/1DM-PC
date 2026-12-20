@@ -1,0 +1,3 @@
+# 运行时零第三方依赖：只需要 Python 3.9+ 自带的 Tkinter。
+# 仅打包 Windows 单文件 exe 时需要安装 PyInstaller：
+#   python -m pip install pyinstaller
