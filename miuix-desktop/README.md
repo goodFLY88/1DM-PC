@@ -23,11 +23,14 @@ Kotlin + Compose Desktop，界面与下载引擎全部为原生实现。
   - 实时进度、速度、剩余时间、总速度
   - HLS（m3u8）点播流：自动选最高码率、并发下载分片并合并；有 ffmpeg 时转封装 MP4，否则 `.ts`；拒绝 AES-128 加密与直播流
   - 会话与配置持久化到 `~/.dmini/tasks.json`、`config.json`（可用 `DMINI_HOME` 覆盖）
-- Miuix Compose Desktop 界面（`src/main/kotlin/Main.kt`）：
-  - `MiuixTheme`（跟随系统深浅色）+ `Scaffold` / `SmallTopAppBar` / `Card` / `Button` / `IconButton` / `TextField` / `Slider` / `LinearProgressIndicator` / `OverlayDialog`
-  - 侧边栏分类筛选（全部 / 下载中 / 已完成 / 暂停排队 / 失败）、搜索、统计卡片
-  - 任务卡片：进度条、状态徽标、速度/剩余时间、暂停/继续/打开目录/删除
-  - 新建下载（批量链接、剪贴板预填、保存目录、文件名、线程数）、设置、删除确认、任务详情弹窗
+- Miuix Compose Desktop 界面（`src/main/kotlin/Main.kt`），布局与配色参考 **1DM+ 手机版**：
+  - 紫色渐变顶栏：`☰` 菜单、`1DM+` 标题、搜索 / 排序 / 新建下载 / 更多操作
+  - 分类标签栏：全部 / 下载中 / 已完成 / 错误 / 计划任务，选中项带黄色下划线
+  - 空状态：三枚倾斜紫色标签「提示 / 常见问题 / 观看教程」，点击打开使用说明与常见问题
+  - 右下角紫色圆形 `+` 悬浮按钮新建下载
+  - 左侧设置抽屉：类型分类（全部 / 压缩包 / 文档 / 音乐 / 视频 / 字幕 / 图片 / 程序 / 其它）、下载位置、同时下载数、多线程数、应用主题（亮色 / 暗色 / 跟随系统）、关于、退出
+  - 自定义紫色主题色板（亮色 / 暗色两套），Miuix `Scaffold` / `Card` / `Button` / `IconButton` / `TextField` / `Slider` / `LinearProgressIndicator` / `OverlayDialog`
+  - 任务卡片：进度条、状态徽标、速度/剩余时间、暂停/继续/打开目录/删除；点击查看任务详情
 
 ## 开发与运行
 
@@ -66,4 +69,4 @@ miuix-desktop/
 
 ![DMini Miuix 版预览](docs/screenshots/preview.png)
 
-更多：`docs/screenshots/`（下载中、新建下载、暂停续传、设置、已完成、任务详情）。
+更多：`docs/screenshots/`（空状态、下载中、新建下载、左侧设置抽屉、已完成、任务详情、计划任务、暗色主题）。

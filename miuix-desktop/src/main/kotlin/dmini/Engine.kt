@@ -43,6 +43,7 @@ data class AppConfig(
     @SerialName("save_dir") val saveDir: String = defaultSaveDir(),
     val connections: Int = 8,
     @SerialName("max_concurrent") val maxConcurrent: Int = 2,
+    val theme: String = "light",
 )
 
 @Serializable
