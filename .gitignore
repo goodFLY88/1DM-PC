@@ -4,3 +4,9 @@ build/
 dist/
 *.spec
 .venv/
+
+# Gradle / Compose Desktop
+.gradle/
+**/build/
+.kotlin/
+local.properties

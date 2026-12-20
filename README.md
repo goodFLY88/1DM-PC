@@ -2,6 +2,8 @@
 
 仓库地址：https://github.com/goodFLY88/1DM-PC
 
+> **Miuix / Compose Desktop 版**：`miuix-desktop/` 目录是用 [Miuix](https://github.com/compose-miuix-ui/miuix) 重写的原生桌面版（Kotlin + Compose Multiplatform，HyperOS 风格界面 + 原生多线程/断点续传/HLS 下载引擎），构建与运行见 [miuix-desktop/README.md](miuix-desktop/README.md)。本 README 介绍的是零依赖的 Python/Tkinter 版，两者并存。
+
 一个零第三方依赖的桌面下载管理器（Python + Tkinter），参考 1DM+ 的使用习惯做成电脑版：
 深色界面、多线程分段下载、暂停/续传、HLS 视频流下载，支持 Windows / macOS / Linux。
 

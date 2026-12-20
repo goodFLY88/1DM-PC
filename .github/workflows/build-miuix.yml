@@ -1,0 +1,32 @@
+name: Build Miuix Desktop (Windows)
+
+on:
+  push:
+    paths:
+      - "miuix-desktop/**"
+      - ".github/workflows/build-miuix.yml"
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: miuix-desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run engine self test
+        run: ./gradlew selfTest --no-daemon
+      - name: Build Windows app image
+        run: ./gradlew createDistributable --no-daemon
+      - name: Upload DMini Windows app
+        uses: actions/upload-artifact@v4
+        with:
+          name: DMini-Miuix-Windows
+          path: miuix-desktop/build/compose/binaries/main/app/DMini
+          if-no-files-found: error
