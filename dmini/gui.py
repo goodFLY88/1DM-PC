@@ -770,13 +770,13 @@ class App(tk.Tk):
         tk.Label(row2, text="线程数", font=self.f_small, fg=MUTED, bg=PANEL, width=8, anchor="w").pack(side="left")
         conn_var = tk.StringVar(value=str(self.manager.config.get("connections", 8)))
         spin = tk.Spinbox(
-            row2, from_=1, to=16, textvariable=conn_var, width=5, font=self.f_sub,
+            row2, from_=1, to=32, textvariable=conn_var, width=5, font=self.f_sub,
             bg=INPUT_BG, fg=TEXT, buttonbackground="#25324a", relief="flat",
             highlightthickness=1, highlightbackground=BORDER, justify="center",
             insertbackground=TEXT,
         )
         spin.pack(side="left", ipady=3)
-        tk.Label(row2, text="分段下载连接数（1–16），对支持 Range 的服务器生效",
+        tk.Label(row2, text="分段下载连接数（1–32），对支持 Range 的服务器生效",
                  font=self.f_small, fg=FAINT, bg=PANEL).pack(side="left", padx=(_s(10), 0))
 
         err_lbl = tk.Label(wrap, text="", font=self.f_small, fg=RED, bg=PANEL, anchor="w",
@@ -817,9 +817,9 @@ class App(tk.Tk):
                 return
             try:
                 conns = int(conn_var.get().strip())
-                conns = max(1, min(16, conns))
+                conns = max(1, min(32, conns))
             except ValueError:
-                err_lbl.configure(text="线程数必须是 1–16 的整数")
+                err_lbl.configure(text="线程数必须是 1–32 的整数")
                 return
             added = 0
             try:
@@ -892,11 +892,11 @@ class App(tk.Tk):
         tk.Label(row2, text="默认线程数", font=self.f_small, fg=MUTED, bg=PANEL,
                  width=14, anchor="w").pack(side="left")
         conn_var = tk.StringVar(value=str(self.manager.config["connections"]))
-        tk.Spinbox(row2, from_=1, to=16, textvariable=conn_var, width=5, font=self.f_sub,
+        tk.Spinbox(row2, from_=1, to=32, textvariable=conn_var, width=5, font=self.f_sub,
                    bg=INPUT_BG, fg=TEXT, buttonbackground="#25324a", relief="flat",
                    highlightthickness=1, highlightbackground=BORDER, justify="center",
                    insertbackground=TEXT).pack(side="left", ipady=3)
-        tk.Label(row2, text="分段下载连接数（1–16）", font=self.f_small, fg=FAINT,
+        tk.Label(row2, text="分段下载连接数（1–32）", font=self.f_small, fg=FAINT,
                  bg=PANEL).pack(side="left", padx=(_s(10), 0))
 
         row3 = tk.Frame(wrap, bg=PANEL)
@@ -938,7 +938,7 @@ class App(tk.Tk):
                 err_lbl.configure(text=f"保存目录不可写：{save_dir}")
                 return
             try:
-                conns = max(1, min(16, int(conn_var.get().strip())))
+                conns = max(1, min(32, int(conn_var.get().strip())))
                 par = max(1, min(10, int(par_var.get().strip())))
             except ValueError:
                 err_lbl.configure(text="线程数与同时任务数必须是整数")

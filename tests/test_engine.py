@@ -142,6 +142,25 @@ class EngineTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(save, ".dmini", task.id)))
         mgr.shutdown()
 
+    def test_max_32_connections(self):
+        data = random.randbytes(9 * 1024 * 1024)
+        self.state.files["/max32.bin"] = data
+        mgr, save = self.new_manager("max32")
+        task = mgr.add(self.base + "/max32.bin", save_dir=save, connections=64,
+                       filename="max32.bin")
+        self.assertEqual(task.connections, 32)
+        snap = self.wait_status(mgr, task.id, ("finished", "error"), timeout=30)
+        self.assertEqual(snap["status"], "finished", snap.get("error"))
+        self.assertEqual(snap["connections"], 32)
+        final = os.path.join(save, "max32.bin")
+        self.assertEqual(hashlib.sha256(Path(final).read_bytes()).hexdigest(),
+                         hashlib.sha256(data).hexdigest())
+        # 实际发出了 32 个不同的分段 Range 请求（忽略探测请求 bytes=0-0）
+        ranges = {r for p, r in self.state.requests
+                  if p == "/max32.bin" and r and r != "bytes=0-0"}
+        self.assertGreaterEqual(len(ranges), 32)
+        mgr.shutdown()
+
     def test_pause_resume(self):
         data = random.randbytes(2 * 1024 * 1024)
         self.state.files["/throttle.bin"] = data

@@ -25,7 +25,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
-const val APP_VERSION = "1.2.1"
+const val APP_VERSION = "1.2.2"
 private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 DMini/1.1"
 private const val MIN_SEG = 256L * 1024
 private const val CHUNK = 64 * 1024
@@ -201,7 +201,7 @@ class DownloadManager(home: File = appHome()) {
             if (configFile.exists()) config = stateJson.decodeFromString<AppConfig>(configFile.readText())
         } catch (_: Exception) { }
         config = config.copy(
-            connections = config.connections.coerceIn(1, 16),
+            connections = config.connections.coerceIn(1, 32),
             maxConcurrent = config.maxConcurrent.coerceIn(1, 10),
             saveDir = File(config.saveDir).absolutePath,
         )
@@ -209,7 +209,7 @@ class DownloadManager(home: File = appHome()) {
 
     fun saveConfig(cfg: AppConfig) {
         config = cfg.copy(
-            connections = cfg.connections.coerceIn(1, 16),
+            connections = cfg.connections.coerceIn(1, 32),
             maxConcurrent = cfg.maxConcurrent.coerceIn(1, 10),
             saveDir = File(cfg.saveDir).absolutePath,
         )
@@ -227,7 +227,7 @@ class DownloadManager(home: File = appHome()) {
             id = UUID.randomUUID().toString().replace("-", "").take(12),
             url = clean, saveDir = dir.absolutePath,
             filename = if (filename != null) sanitizeFilename(filename) else filenameFromUrl(clean),
-            connections = (connections ?: config.connections).coerceIn(1, 16),
+            connections = (connections ?: config.connections).coerceIn(1, 32),
             customFilename = filename != null,
             createdAt = System.currentTimeMillis() / 1000.0,
         )
@@ -675,7 +675,7 @@ class DownloadManager(home: File = appHome()) {
                 t.partsDone++
             }
         }
-        val workers = minOf(t.connections, 8, segments.size)
+        val workers = minOf(t.connections, 32, segments.size)
         val threads = (0 until workers).map { Thread({ worker() }, "hls-${t.id}-$it").also { it.isDaemon = true; it.start() } }
         monitor(t, threads) { }
         if (t.error.isNotBlank()) throw DownloadError(t.error)
@@ -773,7 +773,7 @@ class DownloadManager(home: File = appHome()) {
                 val t = Task(
                     id = s.id.ifBlank { UUID.randomUUID().toString().replace("-", "").take(12) },
                     url = s.url, saveDir = s.saveDir, filename = s.filename.ifBlank { filenameFromUrl(s.url) },
-                    connections = s.connections.coerceIn(1, 16), customFilename = s.customFilename,
+                    connections = s.connections.coerceIn(1, 32), customFilename = s.customFilename,
                     createdAt = if (s.createdAt > 0) s.createdAt else System.currentTimeMillis() / 1000.0,
                 )
                 t.status = if (s.status in ACTIVE || s.status == "queued") "paused" else s.status

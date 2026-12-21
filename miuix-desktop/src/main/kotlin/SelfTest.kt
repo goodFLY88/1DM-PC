@@ -55,8 +55,10 @@ fun main() {
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val fileA = bytesOf(3 * 1024 * 1024 + 123, 1)
     val fileB = bytesOf(700 * 1024 + 7, 2)
+    val bigFile = bytesOf(9 * 1024 * 1024 + 7, 5)
     val segs = listOf(bytesOf(180_000, 11), bytesOf(220_000, 12), bytesOf(150_000, 13), bytesOf(300_000, 14))
     server.createContext("/a.bin") { serve(it, fileA, true) }
+    server.createContext("/big32.bin") { serve(it, bigFile, true) }
     server.createContext("/b.bin") { serve(it, fileB, false) }
     server.createContext("/slow.bin") { serve(it, fileB, true, true) }
     server.createContext("/video.m3u8") { ex ->
@@ -134,10 +136,18 @@ fun main() {
         val f4 = File(r4.finishedPath)
         check("resumed file bytes match", f4.exists() && f4.readBytes().contentEquals(fileB), "len=${if (f4.exists()) f4.length() else -1}")
 
-        // 5. 重启恢复会话
+        // 5. 最大 32 线程（超过上限自动收敛到 32）
+        val t5 = mgr.add("$base/big32.bin", out.absolutePath, "big32-test.bin", 99)
+        check("connections clamp to 32", t5.connections == 32, "connections=${t5.connections}")
+        val r5 = waitFor(t5.id)
+        check("32-thread download finished", r5.status == "finished", "status=${r5.status} err=${r5.error}")
+        val f5 = File(r5.finishedPath)
+        check("32-thread file bytes match", f5.exists() && f5.readBytes().contentEquals(bigFile), "len=${if (f5.exists()) f5.length() else -1}")
+
+        // 6. 重启恢复会话
         val mgr2 = DownloadManager(home)
         val restored = mgr2.snapshotsFlow.value
-        check("session restored", restored.size >= 3 && restored.any { it.filename == "b-test.bin" && it.status == "finished" }, "restored=${restored.size}")
+        check("session restored", restored.size >= 4 && restored.any { it.filename == "b-test.bin" && it.status == "finished" }, "restored=${restored.size}")
         mgr2.shutdown()
         mgr.shutdown()
     } catch (e: Exception) {

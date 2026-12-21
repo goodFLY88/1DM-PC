@@ -17,7 +17,7 @@ Kotlin + Compose Desktop，界面与下载引擎全部为原生实现。
 ## 功能
 
 - 原生 Kotlin 下载引擎（`src/main/kotlin/dmini/Engine.kt`）：
-  - HTTP/HTTPS 多线程 Range 分段下载（1–16 连接），服务器不支持 Range 时自动单连接
+  - HTTP/HTTPS 多线程 Range 分段下载（1–32 连接，最高 32 线程），服务器不支持 Range 时自动单连接
   - 暂停 / 继续 / 断点续传（重启后恢复未完成任务）
   - 任务队列与最大同时任务数
   - 实时进度、速度、剩余时间、总速度

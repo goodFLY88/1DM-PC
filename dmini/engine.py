@@ -322,7 +322,7 @@ class DownloadTask:
         self.id = task_id or uuid.uuid4().hex[:12]
         self.url = url.strip()
         self.save_dir = os.path.abspath(os.path.expanduser(save_dir))
-        self.connections = max(1, min(16, int(connections or 8)))
+        self.connections = max(1, min(32, int(connections or 8)))
         self.custom_filename = bool(filename)
         self.filename = _sanitize_filename(filename) if filename else filename_from_url(self.url)
         self.created_at = created_at or time.time()
@@ -992,7 +992,7 @@ class DownloadTask:
                 with self._lock:
                     self.parts_done += 1
 
-        n_workers = max(1, min(self.connections, 8, len(segments)))
+        n_workers = max(1, min(self.connections, 32, len(segments)))
         threads = [threading.Thread(target=worker, name=f"hls-{self.id}-{i}", daemon=True) for i in range(n_workers)]
         for t in threads:
             t.start()
@@ -1187,7 +1187,7 @@ class DownloadManager:
                         self.config[k] = data[k]
         except (OSError, ValueError):
             pass
-        self.config["connections"] = max(1, min(16, int(self.config.get("connections", 8) or 8)))
+        self.config["connections"] = max(1, min(32, int(self.config.get("connections", 8) or 8)))
         self.config["max_concurrent"] = max(1, min(10, int(self.config.get("max_concurrent", 2) or 2)))
         self.config["save_dir"] = str(Path(self.config.get("save_dir") or DEFAULT_CONFIG["save_dir"]).expanduser())
 
@@ -1196,7 +1196,7 @@ class DownloadManager:
             for k, v in kwargs.items():
                 if k in DEFAULT_CONFIG and v is not None:
                     self.config[k] = v
-            self.config["connections"] = max(1, min(16, int(self.config["connections"])))
+            self.config["connections"] = max(1, min(32, int(self.config["connections"])))
             self.config["max_concurrent"] = max(1, min(10, int(self.config["max_concurrent"])))
             self.config["save_dir"] = os.path.abspath(os.path.expanduser(str(self.config["save_dir"])))
             try:

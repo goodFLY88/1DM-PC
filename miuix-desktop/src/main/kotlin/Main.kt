@@ -658,16 +658,16 @@ private fun DrawerPanel(
                     modifier = Modifier.fillMaxWidth(),
                     onValueChangeFinished = { onConfigChange(config.copy(maxConcurrent = concurrent.roundToInt())) },
                 )
-                Text("多线程数：${threads.roundToInt()}", style = MiuixTheme.textStyles.body1, color = cs.onSurfaceSecondary)
+                Text("多线程数：${threads.roundToInt()}（上限 32）", style = MiuixTheme.textStyles.body1, color = cs.onSurfaceSecondary)
                 Slider(
                     value = threads,
-                    onValueChange = { threads = it.roundToInt().toFloat().coerceIn(1f, 16f) },
-                    valueRange = 1f..16f,
-                    steps = 14,
+                    onValueChange = { threads = it.roundToInt().toFloat().coerceIn(1f, 32f) },
+                    valueRange = 1f..32f,
+                    steps = 30,
                     modifier = Modifier.fillMaxWidth(),
                     onValueChangeFinished = { onConfigChange(config.copy(connections = threads.roundToInt())) },
                 )
-                Text("线程越多不一定越快，建议 4–8；服务器不支持分段时自动改为单线程。", style = MiuixTheme.textStyles.footnote2, color = cs.onSurfaceVariantSummary)
+                Text("线程越多不一定越快，建议 4–8，最高 32；服务器不支持分段时自动改为单线程。", style = MiuixTheme.textStyles.footnote2, color = cs.onSurfaceVariantSummary)
                 Spacer(Modifier.height(10.dp))
             }
         }
@@ -958,13 +958,13 @@ private fun NewDownloadDialog(manager: DownloadManager, onDismiss: () -> Unit, o
                 Spacer(Modifier.width(12.dp))
                 Slider(
                     value = connections.toFloat(),
-                    onValueChange = { connections = it.roundToInt().coerceIn(1, 16) },
+                    onValueChange = { connections = it.roundToInt().coerceIn(1, 32) },
                     modifier = Modifier.weight(1f),
-                    valueRange = 1f..16f,
-                    steps = 14,
+                    valueRange = 1f..32f,
+                    steps = 30,
                 )
             }
-            Text("线程越多不一定越快，建议 4–8；服务器不支持分段时自动改为单线程。", style = MiuixTheme.textStyles.footnote2, color = cs.onSurfaceVariantSummary)
+            Text("线程越多不一定越快，建议 4–8，最高 32；服务器不支持分段时自动改为单线程。", style = MiuixTheme.textStyles.footnote2, color = cs.onSurfaceVariantSummary)
             if (error.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text(error, style = MiuixTheme.textStyles.footnote1, color = Color(0xFFE5484D))
@@ -1018,7 +1018,7 @@ private fun SettingsDialog(manager: DownloadManager, onDismiss: () -> Unit, onTo
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("默认分段线程数", style = MiuixTheme.textStyles.body1, color = cs.onSurface, modifier = Modifier.width(124.dp))
                 Text("$connections", style = MiuixTheme.textStyles.body1, color = cs.primary, fontWeight = FontWeight.Bold, modifier = Modifier.width(34.dp))
-                Slider(value = connections.toFloat(), onValueChange = { connections = it.roundToInt().coerceIn(1, 16) }, modifier = Modifier.weight(1f), valueRange = 1f..16f, steps = 14)
+                Slider(value = connections.toFloat(), onValueChange = { connections = it.roundToInt().coerceIn(1, 32) }, modifier = Modifier.weight(1f), valueRange = 1f..32f, steps = 30)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("最大同时任务", style = MiuixTheme.textStyles.body1, color = cs.onSurface, modifier = Modifier.width(124.dp))
