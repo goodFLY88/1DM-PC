@@ -39,7 +39,7 @@ INPUT_BG = "#0e1520"
 GHOST = "#1e2838"
 GHOST_HOVER = "#283549"
 
-CARD_H = 88
+CARD_H = 108
 GAP = 10
 TOP_PAD = 10
 
@@ -409,13 +409,19 @@ class App(tk.Tk):
                                                    font=self.f_sub, fill=MUTED)
             items["right"] = self.canvas.create_text(x2 - S(22), y1 + S(52), anchor="e", text="",
                                                      font=self.f_sub, fill=MUTED)
-            bar_y = y2 - S(18)
+            items["seg_label"] = self.canvas.create_text(text_x, y1 + S(67), anchor="w", text="",
+                                                         font=self.f_small, fill=FAINT)
+            items["seg_count"] = self.canvas.create_text(x2 - S(22), y1 + S(67), anchor="e", text="",
+                                                         font=self.f_small, fill=FAINT)
+            seg_y = y1 + S(76)
+            bar_y = y2 - S(16)
             items["bar_bg"] = self._rr(text_x, bar_y, x2 - S(22), bar_y + S(4), S(2),
                                        fill="#273349", outline="")
             items["bar_fill"] = self._rr(text_x, bar_y, text_x + S(4), bar_y + S(4), S(2),
                                          fill=ACCENT, outline="", state="hidden")
             self._cards[s["id"]] = {
                 "items": items, "x1": x1, "x2": x2, "text_x": text_x, "bar_y": bar_y,
+                "seg_y": seg_y, "seg_items": [], "seg_n": 0,
             }
         self._update_cards()
 
@@ -504,7 +510,53 @@ class App(tk.Tk):
             self.canvas.itemconfigure(items["sub"], text=sub, fill=info["sub_color"])
             self.canvas.itemconfigure(items["right"], text=info["right"], fill=info["right_color"])
 
-            # 进度条
+            # 每段下载进度
+            segp = s.get("seg_progress") or []
+            seg_show = len(segp) > 1 and st not in ("queued", "probing")
+            if seg_show:
+                done_n = sum(1 for p in segp if p >= 0.999)
+                self.canvas.itemconfigure(items["seg_label"], text="每段进度", state="normal")
+                self.canvas.itemconfigure(items["seg_count"], text=f"{done_n}/{len(segp)} 段完成",
+                                          state="normal", fill=info["right_color"])
+                tx1, tx2 = text_x, x2 - _s(22)
+                tw = max(1, tx2 - tx1)
+                gap = _s(2)
+                n = len(segp)
+                seg_w = max(1.0, (tw - gap * (n - 1)) / n)
+                if c["seg_n"] != n:
+                    for bg, fill in c["seg_items"]:
+                        self.canvas.delete(bg)
+                        self.canvas.delete(fill)
+                    c["seg_items"] = []
+                    sy = c["seg_y"]
+                    for i in range(n):
+                        sx1 = tx1 + i * (seg_w + gap)
+                        sx2 = sx1 + seg_w
+                        bg = self.canvas.create_rectangle(sx1, sy, sx2, sy + _s(4),
+                                                          fill="#273349", outline="")
+                        fill = self.canvas.create_rectangle(sx1, sy, sx1 + 1, sy + _s(4),
+                                                            fill=info["bar"], outline="", state="hidden")
+                        c["seg_items"].append((bg, fill))
+                    c["seg_n"] = n
+                sy = c["seg_y"]
+                for i, (bg, fill) in enumerate(c["seg_items"]):
+                    self.canvas.itemconfigure(bg, state="normal")
+                    p = max(0.0, min(1.0, segp[i] or 0.0))
+                    if p > 0:
+                        sx1 = tx1 + i * (seg_w + gap)
+                        fillw = max(_s(2), seg_w * p)
+                        self.canvas.itemconfigure(fill, state="normal", fill=info["bar"])
+                        self.canvas.coords(fill, sx1, sy, sx1 + fillw, sy + _s(4))
+                    else:
+                        self.canvas.itemconfigure(fill, state="hidden")
+            else:
+                self.canvas.itemconfigure(items["seg_label"], text="", state="hidden")
+                self.canvas.itemconfigure(items["seg_count"], text="", state="hidden")
+                for bg, fill in c["seg_items"]:
+                    self.canvas.itemconfigure(bg, state="hidden")
+                    self.canvas.itemconfigure(fill, state="hidden")
+
+            # 总进度条
             tx1, tx2 = text_x, x2 - _s(22)
             tw = max(1, tx2 - tx1)
             st = s["status"]

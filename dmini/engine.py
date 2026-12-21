@@ -369,6 +369,19 @@ class DownloadTask:
                 progress = min(1.0, self.downloaded / self.total_size)
             else:
                 progress = 0.0
+            seg_progress = []
+            if self.kind == "http" and self._segments:
+                for i, seg in enumerate(self._segments):
+                    exp = seg["end"] - seg["start"] + 1
+                    if self.status == "finished":
+                        seg_progress.append(1.0)
+                        continue
+                    p = os.path.join(self.state_dir, f"seg_{i:04d}.part")
+                    try:
+                        sz = os.path.getsize(p) if os.path.exists(p) else 0
+                    except OSError:
+                        sz = 0
+                    seg_progress.append(max(0.0, min(1.0, sz / exp if exp > 0 else 0.0)))
             return {
                 "id": self.id,
                 "url": self.url,
@@ -384,6 +397,7 @@ class DownloadTask:
                 "eta": self.eta,
                 "error": self.error,
                 "progress": progress,
+                "seg_progress": seg_progress,
                 "resumable": self.resumable,
                 "supports_range": self.supports_range,
                 "parts_done": self.parts_done,

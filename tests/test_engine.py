@@ -138,6 +138,8 @@ class EngineTest(unittest.TestCase):
         # 使用了 Range 分段
         ranges = [r for p, r in self.state.requests if p == "/big.bin" and r]
         self.assertGreaterEqual(len(ranges), 4)
+        self.assertEqual(len(snap["seg_progress"]), 4)
+        self.assertTrue(all(p >= 0.999 for p in snap["seg_progress"]))
         # 临时目录已清理
         self.assertFalse(os.path.exists(os.path.join(save, ".dmini", task.id)))
         mgr.shutdown()
@@ -159,6 +161,8 @@ class EngineTest(unittest.TestCase):
         ranges = {r for p, r in self.state.requests
                   if p == "/max32.bin" and r and r != "bytes=0-0"}
         self.assertGreaterEqual(len(ranges), 32)
+        self.assertEqual(len(snap["seg_progress"]), 32)
+        self.assertTrue(all(p >= 0.999 for p in snap["seg_progress"]))
         mgr.shutdown()
 
     def test_pause_resume(self):
@@ -174,6 +178,7 @@ class EngineTest(unittest.TestCase):
         snap = self.wait_status(mgr, task.id, ("paused",), timeout=5)
         self.assertGreater(snap["downloaded"], 0)
         self.assertLess(snap["downloaded"], len(data))
+        self.assertTrue(any(0.0 < p < 1.0 for p in snap["seg_progress"]))
         part = snap["downloaded"]
         time.sleep(0.4)
         snap2 = mgr.get(task.id).snapshot()

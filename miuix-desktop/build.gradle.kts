@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "top.dmini"
-version = "1.2.2"
+version = "1.3.0"
 
 kotlin {
     jvmToolchain(21)
@@ -31,7 +31,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "DMini"
-            packageVersion = "1.2.2"
+            packageVersion = "1.3.0"
             // java.net.http 不在 Compose 默认精简模块里，缺少会导致 HttpClient 启动即崩
             modules("java.net.http")
         }

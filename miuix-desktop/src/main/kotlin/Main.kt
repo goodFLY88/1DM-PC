@@ -733,6 +733,27 @@ private fun DrawerSection(title: String, expanded: Boolean, onToggle: () -> Unit
 }
 
 @Composable
+private fun SegmentProgressBars(progress: List<Float>, accent: Color, track: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        progress.forEach { raw ->
+            val p = raw.coerceIn(0f, 1f)
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).background(track),
+            ) {
+                if (p > 0f) {
+                    Box(
+                        Modifier.fillMaxWidth(p).fillMaxHeight().clip(RoundedCornerShape(50)).background(accent),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun TaskCard(t: TaskSnapshot, onPause: () -> Unit, onResume: () -> Unit, onDelete: () -> Unit, onOpen: () -> Unit, onDetail: () -> Unit) {
     val cs = MiuixTheme.colorScheme
     val accent = when (t.status) {
@@ -784,6 +805,21 @@ private fun TaskCard(t: TaskSnapshot, onPause: () -> Unit, onResume: () -> Unit,
                         height = 7.dp,
                         colors = ProgressIndicatorDefaults.progressIndicatorColors(foregroundColor = accent),
                     )
+                    if (t.segProgress.size > 1) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("每段进度", style = MiuixTheme.textStyles.footnote2, color = cs.onSurfaceVariantSummary)
+                            Spacer(Modifier.weight(1f))
+                            val segDone = t.segProgress.count { it >= 0.999f }
+                            Text("$segDone/${t.segProgress.size} 段完成", style = MiuixTheme.textStyles.footnote2, color = cs.onSurfaceVariantSummary)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        SegmentProgressBars(
+                            progress = t.segProgress,
+                            accent = accent,
+                            track = cs.onSurface.copy(alpha = 0.09f),
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                 }
                 val detail = when (t.status) {
@@ -870,7 +906,8 @@ private fun InfoDialog(key: String, onDismiss: () -> Unit, onToast: (String) -> 
         "tips" -> listOf(
             "• 支持 HTTP / HTTPS 直链与 HLS（m3u8）点播流下载，暂不支持磁力 / BT。",
             "• 新建下载时可以一次粘贴多个链接，每行一个；剪贴板中已有链接会自动预填。",
-            "• 分段线程数不是越多越快，建议 4–8；服务器不支持 Range 时会自动改为单线程。",
+            "• 分段线程数不是越多越快，建议 4–8，最高 32；服务器不支持 Range 时会自动改为单线程。",
+            "• 多段下载时，任务卡片和详情里会显示「每段进度」，可以直观看到每个线程分段的完成情况。",
             "• 暂停、关闭软件后重新打开，任务会自动恢复为已暂停状态，点击继续即可断点续传。",
             "• 点左上角 ☰ 打开设置抽屉，可按类型筛选任务、调整同时下载数与多线程数、切换主题。",
         )
@@ -1094,6 +1131,30 @@ private fun DetailDialog(t: TaskSnapshot, onDismiss: () -> Unit, onCopy: (String
             DetailRow("状态", "${statusLabel(t.status)}  ·  ${(if (t.status == "finished") 1f else t.progress).let { (it * 100).toInt() }}%")
             DetailRow("已下载", "${humanSize(t.downloaded)} / ${if (t.totalSize > 0) humanSize(t.totalSize) else "未知"}")
             DetailRow("下载方式", if (t.kind == "hls") "HLS 点播流（${t.partsDone}/${t.partsTotal} 分片）" else "${t.connections} 线程 · ${if (t.supportsRange) "Range 分段" else "单连接"}")
+            if (t.segProgress.size > 1) {
+                val segDone = t.segProgress.count { it >= 0.999f }
+                DetailRow("每段进度", "$segDone/${t.segProgress.size} 段完成")
+                SegmentProgressBars(
+                    progress = t.segProgress,
+                    accent = cs.primary,
+                    track = cs.onSurface.copy(alpha = 0.09f),
+                )
+                Spacer(Modifier.height(8.dp))
+                t.segProgress.chunked(8).forEachIndexed { rowIdx, row ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        row.forEachIndexed { col, p ->
+                            Text(
+                                "#%02d %3.0f%%".format(rowIdx * 8 + col + 1, p.coerceIn(0f, 1f) * 100),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = cs.onSurfaceSecondary,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(8 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
             DetailRow("保存目录", t.saveDir)
             if (t.finishedPath.isNotBlank()) DetailRow("输出文件", t.finishedPath)
             if (t.error.isNotBlank()) DetailRow("错误信息", t.error)

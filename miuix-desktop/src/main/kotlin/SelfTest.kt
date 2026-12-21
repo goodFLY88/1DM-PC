@@ -101,6 +101,7 @@ fun main() {
         check("range download finished", r1.status == "finished", "status=${r1.status} err=${r1.error}")
         val f1 = File(r1.finishedPath)
         check("range file bytes match", f1.exists() && f1.readBytes().contentEquals(fileA), "len=${if (f1.exists()) f1.length() else -1}")
+        check("task1 per-segment progress complete", r1.segProgress.size == 4 && r1.segProgress.all { it >= 0.999f }, "seg=${r1.segProgress.size}")
 
         // 2. 不支持 Range：单连接
         val t2 = mgr.add("$base/b.bin", out.absolutePath, "b-test.bin", 4)
@@ -130,6 +131,7 @@ fun main() {
             }
         }
         check("pause works", paused != null && paused!!.downloaded > 0 && paused!!.downloaded < fileB.size, "status=${paused?.status} dl=${paused?.downloaded} size=${fileB.size}")
+        check("paused per-segment progress partial", paused != null && paused!!.segProgress.size == 2 && paused!!.segProgress.any { it > 0f && it < 1f }, "seg=${paused?.segProgress}")
         mgr.resume(t4.id)
         val r4 = waitFor(t4.id)
         check("resume finished", r4.status == "finished", "status=${r4.status} err=${r4.error}")
@@ -143,6 +145,7 @@ fun main() {
         check("32-thread download finished", r5.status == "finished", "status=${r5.status} err=${r5.error}")
         val f5 = File(r5.finishedPath)
         check("32-thread file bytes match", f5.exists() && f5.readBytes().contentEquals(bigFile), "len=${if (f5.exists()) f5.length() else -1}")
+        check("32-thread per-segment progress complete", r5.segProgress.size == 32 && r5.segProgress.all { it >= 0.999f }, "seg=${r5.segProgress.size}")
 
         // 6. 重启恢复会话
         val mgr2 = DownloadManager(home)

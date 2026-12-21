@@ -24,8 +24,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicLongArray
 
-const val APP_VERSION = "1.2.2"
+const val APP_VERSION = "1.3.0"
 private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 DMini/1.1"
 private const val MIN_SEG = 256L * 1024
 private const val CHUNK = 64 * 1024
@@ -61,6 +62,7 @@ data class TaskSnapshot(
     val speed: Double = 0.0, val eta: Double? = null,
     val error: String = "",
     val progress: Float = 0f,
+    @SerialName("seg_progress") val segProgress: List<Float> = emptyList(),
     val resumable: Boolean = true,
     @SerialName("supports_range") val supportsRange: Boolean = false,
     @SerialName("parts_done") val partsDone: Int = 0,
@@ -416,12 +418,17 @@ class DownloadManager(home: File = appHome()) {
             segments = planSegments(t.totalSize, t.connections)
             t.downloaded.set(0)
         }
+        t.segSizes = LongArray(segments.size) { segments[it].end - segments[it].start + 1 }
+        for (i in 0 until t.segBytes.length()) t.segBytes.set(i, 0)
         var already = 0L
         segments.forEachIndexed { i, seg ->
             val p = File(t.stateDir, "seg_%04d.part".format(i))
             if (p.exists()) {
                 val exp = seg.end - seg.start + 1
-                if (p.length() > exp) p.delete() else already += p.length()
+                if (p.length() > exp) p.delete() else {
+                    already += p.length()
+                    t.segBytes.set(i, p.length())
+                }
             }
         }
         t.downloaded.set(already); t.resumable = true; t.error = ""
@@ -468,7 +475,7 @@ class DownloadManager(home: File = appHome()) {
                                 if (n < 0) break
                                 if (n == 0) continue
                                 out.write(buf, 0, n); pos += n
-                                t.downloaded.addAndGet(n.toLong()); attempts = 0
+                                t.downloaded.addAndGet(n.toLong()); t.segBytes.addAndGet(idx, n.toLong()); attempts = 0
                             }
                         }
                     } finally { t.activeStreams.remove(input) }
@@ -498,6 +505,7 @@ class DownloadManager(home: File = appHome()) {
     }
 
     private fun runHttpSingle(t: Task) {
+        t.kind = "http"; t.segSizes = LongArray(0)
         t.stateDir.mkdirs(); t.stateDir.deleteRecursively(); t.stateDir.mkdirs()
         val part = File(t.stateDir, "single.part")
         t.downloaded.set(0); t.resumable = false; t.supportsRange = false; t.error = ""
@@ -612,7 +620,7 @@ class DownloadManager(home: File = appHome()) {
 
     // ---------------- HLS ----------------
     private fun runHls(t: Task, info: ProbeInfo) {
-        t.kind = "hls"; t.resumable = true; t.supportsRange = false; t.totalSize = 0
+        t.kind = "hls"; t.segSizes = LongArray(0); t.resumable = true; t.supportsRange = false; t.totalSize = 0
         t.speed = 0.0; t.eta = null; t.error = ""; publish()
         var text = info.playlist; var baseUrl = info.url
         var loops = 0
@@ -779,6 +787,7 @@ class DownloadManager(home: File = appHome()) {
                 t.status = if (s.status in ACTIVE || s.status == "queued") "paused" else s.status
                 t.kind = s.kind.ifBlank { "http" }; t.finishedPath = s.finishedPath; t.error = s.error
                 t.totalSize = s.totalSize; t.downloaded.set(s.downloaded); t.supportsRange = s.supportsRange; t.resumable = s.resumable
+                if (s.segProgress.isNotEmpty()) t.segSizes = LongArray(s.segProgress.size) { 1L }
                 if (t.status != "finished") t.recompute()
                 tasks[t.id] = t
             }
@@ -810,6 +819,8 @@ class DownloadManager(home: File = appHome()) {
         @Volatile var supportsRange: Boolean = false
         @Volatile var partsDone: Int = 0
         @Volatile var partsTotal: Int = 0
+        val segBytes = AtomicLongArray(32)
+        @Volatile var segSizes: LongArray = LongArray(0)
         @Volatile var finishedPath: String = ""
         @Volatile var resolvedUrl: String = ""
         @Volatile var pauseRequested: Boolean = false
@@ -848,6 +859,10 @@ class DownloadManager(home: File = appHome()) {
         fun recompute() {
             val st = loadTaskState(this) ?: return
             kind = st.kind; totalSize = st.totalSize; supportsRange = st.supportsRange; partsTotal = st.partsTotal
+            segSizes = if (kind == "http" && st.segments.isNotEmpty()) {
+                LongArray(st.segments.size) { st.segments[it].end - st.segments[it].start + 1 }
+            } else LongArray(0)
+            for (i in 0 until segBytes.length()) segBytes.set(i, 0)
             var total = 0L
             if (kind == "hls") {
                 val dir = File(stateDir, "hls")
@@ -856,7 +871,11 @@ class DownloadManager(home: File = appHome()) {
             } else if (st.segments.isNotEmpty()) {
                 st.segments.forEachIndexed { i, seg ->
                     val p = File(stateDir, "seg_%04d.part".format(i))
-                    if (p.exists()) total += minOf(p.length(), seg.end - seg.start + 1)
+                    if (p.exists()) {
+                        val len = minOf(p.length(), seg.end - seg.start + 1)
+                        total += len
+                        if (i < segBytes.length()) segBytes.set(i, len)
+                    }
                 }
             } else {
                 val p = File(stateDir, "single.part")
@@ -872,10 +891,20 @@ class DownloadManager(home: File = appHome()) {
                 total > 0 -> (dl.toFloat() / total).coerceIn(0f, 1f)
                 else -> 0f
             }
+            val sizes = segSizes
+            val segProg: List<Float> = when {
+                status == "finished" && sizes.isNotEmpty() -> List(sizes.size) { 1f }
+                sizes.isNotEmpty() -> sizes.indices.map { i ->
+                    val exp = sizes[i]
+                    if (exp <= 0 || i >= segBytes.length()) 0f
+                    else (segBytes.get(i).toFloat() / exp.toFloat()).coerceIn(0f, 1f)
+                }
+                else -> emptyList()
+            }
             return TaskSnapshot(
                 id = id, url = url, saveDir = saveDir, filename = filename, connections = connections, kind = kind,
                 status = status, totalSize = total, downloaded = dl, speed = speed, eta = eta, error = error,
-                progress = prog, resumable = resumable, supportsRange = supportsRange,
+                progress = prog, segProgress = segProg, resumable = resumable, supportsRange = supportsRange,
                 partsDone = partsDone, partsTotal = partsTotal, finishedPath = finishedPath,
                 createdAt = createdAt, customFilename = customFilename,
             )
