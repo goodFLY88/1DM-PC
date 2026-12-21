@@ -43,6 +43,33 @@ CARD_H = 88
 GAP = 10
 TOP_PAD = 10
 
+# 高 DPI 缩放系数（Windows 125%/150%/200% 下保持清晰且尺寸协调）
+UI_SCALE = 1.0
+
+
+def _s(v: float) -> int:
+    return int(round(v * UI_SCALE))
+
+
+def enable_windows_dpi_awareness() -> None:
+    """在创建 Tk 窗口前声明 Per-Monitor V2 DPI 感知，避免 Windows 位图拉伸导致界面发虚。"""
+    if not sys.platform.startswith("win"):
+        return
+    try:
+        import ctypes
+        # PER_MONITOR_AWARE_V2 = -4
+        if hasattr(ctypes.windll.user32, "SetProcessDpiAwarenessContext"):
+            if ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):
+                return
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)  # PROCESS_PER_MONITOR_DPI_AWARE
+            return
+        except Exception:
+            pass
+        ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
+
 
 def resource_path(rel: str) -> str:
     base = getattr(sys, "_MEIPASS", None)
@@ -62,7 +89,17 @@ def open_path(path: str):
 
 class App(tk.Tk):
     def __init__(self):
+        enable_windows_dpi_awareness()
         super().__init__()
+        global UI_SCALE
+        dpi = float(self.winfo_fpixels("1i"))
+        UI_SCALE = max(1.0, dpi / 96.0)
+        self.scale = UI_SCALE
+        self._s = _s
+        try:
+            self.tk.call("tk", "scaling", dpi / 72.0)
+        except tk.TclError:
+            pass
         self.manager = DownloadManager()
         self.snapshots: list[dict] = []
         self.selected_id: str | None = None
@@ -75,8 +112,8 @@ class App(tk.Tk):
         self._closing = False
 
         self.title("DMini · 电脑下载器")
-        self.geometry("1080x700")
-        self.minsize(900, 600)
+        self.geometry(f"{_s(1080)}x{_s(700)}")
+        self.minsize(_s(900), _s(600))
         self.configure(bg=BG)
 
         self._load_icon()
@@ -150,7 +187,7 @@ class App(tk.Tk):
         btn = tk.Button(
             parent, text=text, command=command, font=font or self.f_btn,
             bg=bg, fg=fg, activebackground=hover, activeforeground=fg,
-            relief="flat", bd=0, highlightthickness=0, padx=padx, pady=pady,
+            relief="flat", bd=0, highlightthickness=0, padx=_s(padx), pady=_s(pady),
             cursor="hand2", disabledforeground="#56637a",
         )
 
@@ -168,11 +205,11 @@ class App(tk.Tk):
     def _build_ui(self):
         # 顶部标题栏
         header = tk.Frame(self, bg=BG)
-        header.pack(fill="x", padx=28, pady=(20, 6))
+        header.pack(fill="x", padx=_s(28), pady=(_s(20), _s(6)))
         left = tk.Frame(header, bg=BG)
         left.pack(side="left")
         if hasattr(self, "_icon_small"):
-            tk.Label(left, image=self._icon_small, bg=BG).pack(side="left", padx=(0, 12))
+            tk.Label(left, image=self._icon_small, bg=BG).pack(side="left", padx=(0, _s(12)))
         tbox = tk.Frame(left, bg=BG)
         tbox.pack(side="left")
         tk.Label(tbox, text="DMini", font=self.f_title, fg=TEXT, bg=BG).pack(anchor="w")
@@ -182,33 +219,33 @@ class App(tk.Tk):
 
         # 工具栏
         toolbar = tk.Frame(self, bg=BG)
-        toolbar.pack(fill="x", padx=28, pady=(8, 10))
+        toolbar.pack(fill="x", padx=_s(28), pady=(_s(8), _s(10)))
         self.btn_new = self._make_button(toolbar, "＋  新建下载", self._open_new, kind="accent", font=self.f_btn_bold, padx=16, pady=8)
         self.btn_new.pack(side="left")
         self.btn_resume = self._make_button(toolbar, "继续", self._resume_selected)
-        self.btn_resume.pack(side="left", padx=(10, 0))
+        self.btn_resume.pack(side="left", padx=(_s(10), 0))
         self.btn_pause = self._make_button(toolbar, "暂停", self._pause_selected)
-        self.btn_pause.pack(side="left", padx=(8, 0))
+        self.btn_pause.pack(side="left", padx=(_s(8), 0))
         self.btn_delete = self._make_button(toolbar, "删除", self._delete_selected)
-        self.btn_delete.pack(side="left", padx=(8, 0))
+        self.btn_delete.pack(side="left", padx=(_s(8), 0))
         self.btn_folder = self._make_button(toolbar, "打开目录", self._open_default_folder)
-        self.btn_folder.pack(side="left", padx=(8, 0))
+        self.btn_folder.pack(side="left", padx=(_s(8), 0))
         self.lbl_summary = tk.Label(toolbar, text="", bg=BG, fg=MUTED, font=self.f_small)
         self.lbl_summary.pack(side="right")
 
         # 底部状态栏
-        statusbar = tk.Frame(self, bg=PANEL, height=38)
+        statusbar = tk.Frame(self, bg=PANEL, height=_s(38))
         statusbar.pack(side="bottom", fill="x")
         statusbar.pack_propagate(False)
         self.lbl_dir = tk.Label(statusbar, text="", bg=PANEL, fg=MUTED, font=self.f_small, anchor="w")
-        self.lbl_dir.pack(side="left", padx=28, pady=8)
+        self.lbl_dir.pack(side="left", padx=_s(28), pady=_s(8))
         self.lbl_version = tk.Label(statusbar, text=f"v{VERSION} · 纯本地运行", bg=PANEL, fg=FAINT, font=self.f_small)
-        self.lbl_version.pack(side="right", padx=28, pady=8)
+        self.lbl_version.pack(side="right", padx=_s(28), pady=_s(8))
 
         # 任务列表
         list_frame = tk.Frame(self, bg=BG)
-        list_frame.pack(fill="both", expand=True, padx=(18, 8), pady=(0, 6))
-        self.canvas = tk.Canvas(list_frame, bg=BG, highlightthickness=0, bd=0, yscrollincrement=16)
+        list_frame.pack(fill="both", expand=True, padx=(_s(18), _s(8)), pady=(0, _s(6)))
+        self.canvas = tk.Canvas(list_frame, bg=BG, highlightthickness=0, bd=0, yscrollincrement=_s(16))
         self.scrollbar = ttk.Scrollbar(list_frame, orient="vertical", command=self.canvas.yview,
                                        style="D.Vertical.TScrollbar")
         self.canvas.configure(yscrollcommand=self.scrollbar.set)
@@ -327,53 +364,55 @@ class App(tk.Tk):
             self.scrollbar.pack_forget()
 
     def _rebuild_cards(self):
+        S = _s
         self.canvas.delete("all")
         self._cards.clear()
         self._order = [s["id"] for s in self.snapshots]
-        w = max(self.canvas.winfo_width(), 600)
-        h = max(self.canvas.winfo_height(), 300)
+        w = max(self.canvas.winfo_width(), S(600))
+        h = max(self.canvas.winfo_height(), S(300))
 
         if not self.snapshots:
             self._set_scrollbar_visible(False)
-            self.canvas.create_text(w / 2, h / 2 - 34, text="还没有下载任务", fill="#b9c6da",
+            self.canvas.create_text(w / 2, h / 2 - S(34), text="还没有下载任务", fill="#b9c6da",
                                     font=self.f_empty)
-            self.canvas.create_text(w / 2, h / 2 + 4, text="点击左上角「＋ 新建下载」，粘贴链接即可开始",
+            self.canvas.create_text(w / 2, h / 2 + S(4), text="点击左上角「＋ 新建下载」，粘贴链接即可开始",
                                     fill=FAINT, font=self.f_sub)
-            self.canvas.create_text(w / 2, h / 2 + 30, text="支持 HTTP / HTTPS 多线程下载与 HLS（m3u8）点播流",
+            self.canvas.create_text(w / 2, h / 2 + S(30), text="支持 HTTP / HTTPS 多线程下载与 HLS（m3u8）点播流",
                                     fill=FAINT, font=self.f_small)
             self.canvas.configure(scrollregion=(0, 0, w, h))
             return
 
-        content_h = TOP_PAD + len(self.snapshots) * (CARD_H + GAP) + 12
+        card_h, gap, top_pad = S(CARD_H), S(GAP), S(TOP_PAD)
+        content_h = top_pad + len(self.snapshots) * (card_h + gap) + S(12)
         self._set_scrollbar_visible(content_h > h + 1)
         self.canvas.configure(scrollregion=(0, 0, w, max(content_h, h)))
-        x1, x2 = 10, w - 16
-        text_x = x1 + 32
+        x1, x2 = S(10), w - S(16)
+        text_x = x1 + S(32)
 
         for i, s in enumerate(self.snapshots):
-            y1 = TOP_PAD + i * (CARD_H + GAP)
-            y2 = y1 + CARD_H
+            y1 = top_pad + i * (card_h + gap)
+            y2 = y1 + card_h
             selected = s["id"] == self.selected_id
             items = {}
             items["bg"] = self._rr(
-                x1, y1, x2, y2, 14,
+                x1, y1, x2, y2, S(14),
                 fill=CARD_SEL if selected else CARD,
                 outline=BORDER_SEL if selected else BORDER, width=1,
             )
-            items["accent"] = self._rr(x1 + 14, y1 + 20, x1 + 18, y1 + 66, 2,
+            items["accent"] = self._rr(x1 + S(14), y1 + S(20), x1 + S(18), y1 + S(66), S(2),
                                        fill=ACCENT, outline="")
-            items["name"] = self.canvas.create_text(text_x, y1 + 29, anchor="w", text="",
+            items["name"] = self.canvas.create_text(text_x, y1 + S(29), anchor="w", text="",
                                                     font=self.f_name, fill=TEXT)
-            items["status"] = self.canvas.create_text(x2 - 22, y1 + 29, anchor="e", text="",
+            items["status"] = self.canvas.create_text(x2 - S(22), y1 + S(29), anchor="e", text="",
                                                       font=self.f_status, fill=ACCENT)
-            items["sub"] = self.canvas.create_text(text_x, y1 + 52, anchor="w", text="",
+            items["sub"] = self.canvas.create_text(text_x, y1 + S(52), anchor="w", text="",
                                                    font=self.f_sub, fill=MUTED)
-            items["right"] = self.canvas.create_text(x2 - 22, y1 + 52, anchor="e", text="",
+            items["right"] = self.canvas.create_text(x2 - S(22), y1 + S(52), anchor="e", text="",
                                                      font=self.f_sub, fill=MUTED)
-            bar_y = y2 - 18
-            items["bar_bg"] = self._rr(text_x, bar_y, x2 - 22, bar_y + 4, 2,
+            bar_y = y2 - S(18)
+            items["bar_bg"] = self._rr(text_x, bar_y, x2 - S(22), bar_y + S(4), S(2),
                                        fill="#273349", outline="")
-            items["bar_fill"] = self._rr(text_x, bar_y, text_x + 4, bar_y + 4, 2,
+            items["bar_fill"] = self._rr(text_x, bar_y, text_x + S(4), bar_y + S(4), S(2),
                                          fill=ACCENT, outline="", state="hidden")
             self._cards[s["id"]] = {
                 "items": items, "x1": x1, "x2": x2, "text_x": text_x, "bar_y": bar_y,
@@ -450,23 +489,23 @@ class App(tk.Tk):
             items = c["items"]
             info = self._card_info(s)
             x2, text_x = c["x2"], c["text_x"]
-            right_edge = x2 - 22
+            right_edge = x2 - _s(22)
 
             status_w = self.f_status.measure(info["status"])
-            name_maxw = max(50, right_edge - status_w - 18 - text_x)
+            name_maxw = max(_s(50), right_edge - status_w - _s(18) - text_x)
             name = self._fit(s["filename"] or "download", name_maxw, self.f_name)
             self.canvas.itemconfigure(items["name"], text=name)
             self.canvas.itemconfigure(items["status"], text=info["status"], fill=info["color"])
             self.canvas.itemconfigure(items["accent"], fill=info["bar"])
 
             right_w = self.f_sub.measure(info["right"])
-            sub_maxw = max(50, right_edge - right_w - 18 - text_x)
+            sub_maxw = max(_s(50), right_edge - right_w - _s(18) - text_x)
             sub = self._fit(info["sub"], sub_maxw, self.f_sub)
             self.canvas.itemconfigure(items["sub"], text=sub, fill=info["sub_color"])
             self.canvas.itemconfigure(items["right"], text=info["right"], fill=info["right_color"])
 
             # 进度条
-            tx1, tx2 = text_x, x2 - 22
+            tx1, tx2 = text_x, x2 - _s(22)
             tw = max(1, tx2 - tx1)
             st = s["status"]
             progress = max(0.0, min(1.0, info["progress"] or 0.0))
@@ -477,13 +516,13 @@ class App(tk.Tk):
                 pos = (now * 0.5) % 1.35 - 0.35
                 a = tx1 + tw * max(0.0, pos)
                 b = tx1 + tw * min(1.0, pos + 0.32)
-                if b - a < 10:
-                    b = min(tx2, a + 10)
+                if b - a < _s(10):
+                    b = min(tx2, a + _s(10))
                 visible = True
             elif progress > 0:
                 fillw = tw * progress
-                if fillw < 5:
-                    fillw = min(5, tw)
+                if fillw < _s(5):
+                    fillw = min(_s(5), tw)
                 a, b = tx1, tx1 + fillw
                 visible = True
             else:
@@ -491,18 +530,19 @@ class App(tk.Tk):
             if visible and b - a >= 1.0:
                 self.canvas.itemconfigure(items["bar_fill"], state="normal", fill=info["bar"])
                 self.canvas.coords(items["bar_fill"],
-                                   *self._rr_points(a, c["bar_y"], b, c["bar_y"] + 4, 2))
+                                   *self._rr_points(a, c["bar_y"], b, c["bar_y"] + _s(4), _s(2)))
             else:
                 self.canvas.itemconfigure(items["bar_fill"], state="hidden")
 
     # ---------------- 鼠标交互 ----------------
     def _index_at(self, event_y):
         y = self.canvas.canvasy(event_y)
-        if y < TOP_PAD:
+        top_pad, card_h, gap = _s(TOP_PAD), _s(CARD_H), _s(GAP)
+        if y < top_pad:
             return None
-        rel = y - TOP_PAD
-        idx = int(rel // (CARD_H + GAP))
-        if 0 <= idx < len(self._order) and (rel % (CARD_H + GAP)) <= CARD_H:
+        rel = y - top_pad
+        idx = int(rel // (card_h + gap))
+        if 0 <= idx < len(self._order) and (rel % (card_h + gap)) <= card_h:
             return idx
         return None
 
@@ -684,7 +724,7 @@ class App(tk.Tk):
         dlg.resizable(False, False)
 
         wrap = tk.Frame(dlg, bg=PANEL)
-        wrap.pack(fill="both", expand=True, padx=26, pady=22)
+        wrap.pack(fill="both", expand=True, padx=_s(26), pady=_s(22))
 
         tk.Label(wrap, text="新建下载", font=self.f_dialog_title, fg=TEXT, bg=PANEL).pack(anchor="w")
         tk.Label(wrap, text="每行一个链接，支持 HTTP / HTTPS 直链与 HLS（m3u8）点播流",
@@ -707,7 +747,7 @@ class App(tk.Tk):
 
         # 保存目录
         row1 = tk.Frame(wrap, bg=PANEL)
-        row1.pack(fill="x", pady=(16, 0))
+        row1.pack(fill="x", pady=(_s(16), 0))
         tk.Label(row1, text="保存到", font=self.f_small, fg=MUTED, bg=PANEL, width=8, anchor="w").pack(side="left")
         dir_var = tk.StringVar(value=self.manager.config["save_dir"])
         dir_entry = tk.Entry(
@@ -722,11 +762,11 @@ class App(tk.Tk):
             if d:
                 dir_var.set(d)
 
-        self._make_button(row1, "浏览…", browse, padx=10, pady=5).pack(side="left", padx=(8, 0))
+        self._make_button(row1, "浏览…", browse, padx=10, pady=5).pack(side="left", padx=(_s(8), 0))
 
         # 线程数
         row2 = tk.Frame(wrap, bg=PANEL)
-        row2.pack(fill="x", pady=(12, 0))
+        row2.pack(fill="x", pady=(_s(12), 0))
         tk.Label(row2, text="线程数", font=self.f_small, fg=MUTED, bg=PANEL, width=8, anchor="w").pack(side="left")
         conn_var = tk.StringVar(value=str(self.manager.config.get("connections", 8)))
         spin = tk.Spinbox(
@@ -737,14 +777,14 @@ class App(tk.Tk):
         )
         spin.pack(side="left", ipady=3)
         tk.Label(row2, text="分段下载连接数（1–16），对支持 Range 的服务器生效",
-                 font=self.f_small, fg=FAINT, bg=PANEL).pack(side="left", padx=(10, 0))
+                 font=self.f_small, fg=FAINT, bg=PANEL).pack(side="left", padx=(_s(10), 0))
 
         err_lbl = tk.Label(wrap, text="", font=self.f_small, fg=RED, bg=PANEL, anchor="w",
-                           justify="left", wraplength=560)
-        err_lbl.pack(fill="x", pady=(10, 0))
+                           justify="left", wraplength=_s(560))
+        err_lbl.pack(fill="x", pady=(_s(10), 0))
 
         footer = tk.Frame(wrap, bg=PANEL)
-        footer.pack(fill="x", pady=(12, 0))
+        footer.pack(fill="x", pady=(_s(12), 0))
 
         def cancel():
             try:
@@ -798,7 +838,7 @@ class App(tk.Tk):
 
         self._make_button(footer, "取消", cancel).pack(side="right")
         self._make_button(footer, "开始下载", submit, kind="accent", font=self.f_btn_bold,
-                          padx=18, pady=7).pack(side="right", padx=(0, 10))
+                          padx=18, pady=7).pack(side="right", padx=(0, _s(10)))
         dlg.bind("<Control-Return>", submit)
         dlg.bind("<Escape>", lambda e: cancel())
         dlg.protocol("WM_DELETE_WINDOW", cancel)
@@ -825,7 +865,7 @@ class App(tk.Tk):
         dlg.resizable(False, False)
 
         wrap = tk.Frame(dlg, bg=PANEL)
-        wrap.pack(fill="both", expand=True, padx=26, pady=22)
+        wrap.pack(fill="both", expand=True, padx=_s(26), pady=_s(22))
         tk.Label(wrap, text="设置", font=self.f_dialog_title, fg=TEXT, bg=PANEL).pack(anchor="w")
         tk.Label(wrap, text="修改后对新添加的任务生效；下载目录立即生效",
                  font=self.f_small, fg=MUTED, bg=PANEL).pack(anchor="w", pady=(4, 12))
@@ -845,10 +885,10 @@ class App(tk.Tk):
             if d:
                 dir_var.set(d)
 
-        self._make_button(row1, "浏览…", browse, padx=10, pady=5).pack(side="left", padx=(8, 0))
+        self._make_button(row1, "浏览…", browse, padx=10, pady=5).pack(side="left", padx=(_s(8), 0))
 
         row2 = tk.Frame(wrap, bg=PANEL)
-        row2.pack(fill="x", pady=(12, 0))
+        row2.pack(fill="x", pady=(_s(12), 0))
         tk.Label(row2, text="默认线程数", font=self.f_small, fg=MUTED, bg=PANEL,
                  width=14, anchor="w").pack(side="left")
         conn_var = tk.StringVar(value=str(self.manager.config["connections"]))
@@ -857,10 +897,10 @@ class App(tk.Tk):
                    highlightthickness=1, highlightbackground=BORDER, justify="center",
                    insertbackground=TEXT).pack(side="left", ipady=3)
         tk.Label(row2, text="分段下载连接数（1–16）", font=self.f_small, fg=FAINT,
-                 bg=PANEL).pack(side="left", padx=(10, 0))
+                 bg=PANEL).pack(side="left", padx=(_s(10), 0))
 
         row3 = tk.Frame(wrap, bg=PANEL)
-        row3.pack(fill="x", pady=(12, 0))
+        row3.pack(fill="x", pady=(_s(12), 0))
         tk.Label(row3, text="同时下载任务数", font=self.f_small, fg=MUTED, bg=PANEL,
                  width=14, anchor="w").pack(side="left")
         par_var = tk.StringVar(value=str(self.manager.config["max_concurrent"]))
@@ -869,13 +909,13 @@ class App(tk.Tk):
                    highlightthickness=1, highlightbackground=BORDER, justify="center",
                    insertbackground=TEXT).pack(side="left", ipady=3)
         tk.Label(row3, text="最多同时进行的任务数（1–10），其余任务自动排队",
-                 font=self.f_small, fg=FAINT, bg=PANEL).pack(side="left", padx=(10, 0))
+                 font=self.f_small, fg=FAINT, bg=PANEL).pack(side="left", padx=(_s(10), 0))
 
         err_lbl = tk.Label(wrap, text="", font=self.f_small, fg=RED, bg=PANEL, anchor="w")
-        err_lbl.pack(fill="x", pady=(10, 0))
+        err_lbl.pack(fill="x", pady=(_s(10), 0))
 
         footer = tk.Frame(wrap, bg=PANEL)
-        footer.pack(fill="x", pady=(12, 0))
+        footer.pack(fill="x", pady=(_s(12), 0))
 
         def cancel():
             try:
@@ -910,7 +950,7 @@ class App(tk.Tk):
 
         self._make_button(footer, "取消", cancel).pack(side="right")
         self._make_button(footer, "保存", save, kind="accent", font=self.f_btn_bold,
-                          padx=18, pady=7).pack(side="right", padx=(0, 10))
+                          padx=18, pady=7).pack(side="right", padx=(0, _s(10)))
         dlg.bind("<Escape>", lambda e: cancel())
         dlg.protocol("WM_DELETE_WINDOW", cancel)
 

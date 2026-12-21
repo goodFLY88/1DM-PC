@@ -28,14 +28,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
 import dmini.APP_VERSION
 import dmini.AppConfig
@@ -176,21 +179,40 @@ private val categoryLabels = listOf(
     "video" to "视频", "subtitle" to "字幕", "image" to "图片", "program" to "程序", "other" to "其它",
 )
 
-fun main() = application {
+fun main(args: Array<String>) = application {
     val manager = remember { DownloadManager() }
     var themeMode by remember { mutableStateOf(manager.config.theme) }
     val systemDark = isSystemInDarkTheme()
     val useDark = when (themeMode) { "dark" -> true; "light" -> false; else -> systemDark }
     val lightColors = remember { purpleLightColors() }
     val darkColors = remember { purpleDarkColors() }
+    val trayAvailable = remember { java.awt.SystemTray.isSupported() }
+    val startSilent = remember { trayAvailable && (args.contains("--silent") || manager.config.silentStart) }
+    var windowVisible by remember { mutableStateOf(!startSilent) }
+    val trayState = rememberTrayState()
+    val trayIcon = painterResource("icon.png")
+    if (trayAvailable) {
+        Tray(
+            icon = trayIcon,
+            state = trayState,
+            tooltip = "DMini · 1DM+ 电脑版",
+            onAction = { windowVisible = true },
+            menu = {
+                Item("显示主窗口", onClick = { windowVisible = true })
+                Separator()
+                Item("退出", onClick = { manager.shutdown(); exitApplication() })
+            },
+        )
+    }
     val state = rememberWindowState(
         size = DpSize(1160.dp, 760.dp),
         position = WindowPosition.Aligned(Alignment.Center),
     )
     Window(
+        visible = windowVisible,
         onCloseRequest = { manager.shutdown(); exitApplication() },
         title = "DMini · 1DM+ 电脑版",
-        icon = androidx.compose.ui.res.painterResource("icon.png"),
+        icon = trayIcon,
         state = state,
     ) {
         MiuixTheme(colors = if (useDark) darkColors else lightColors) {
@@ -654,6 +676,20 @@ private fun DrawerPanel(
         DrawerSection("应用", appExpanded) { appExpanded = !appExpanded }
         if (appExpanded) {
             Row(
+                Modifier.fillMaxWidth().clickable {
+                    val next = !config.silentStart
+                    onConfigChange(config.copy(silentStart = next))
+                    onToast(if (next) "已开启静默启动：下次启动隐藏到托盘" else "已关闭静默启动")
+                }.padding(horizontal = 22.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("静默启动", style = MiuixTheme.textStyles.body1, color = cs.onSurfaceSecondary)
+                Spacer(Modifier.weight(1f))
+                Text(if (config.silentStart) "已开启" else "已关闭", style = MiuixTheme.textStyles.body1, color = if (config.silentStart) cs.primary else cs.onSurfaceVariantSummary)
+                Spacer(Modifier.width(6.dp))
+                Icon(MiuixIcons.ChevronForward, null, Modifier.size(20.dp).graphicsLayer { rotationZ = 90f }, tint = cs.onSurfaceVariantSummary)
+            }
+            Row(
                 Modifier.fillMaxWidth().clickable { onThemeChange(cycleTheme(themeMode)) }.padding(horizontal = 22.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -968,6 +1004,7 @@ private fun SettingsDialog(manager: DownloadManager, onDismiss: () -> Unit, onTo
     val dirState = rememberTextFieldState(manager.config.saveDir)
     var connections by remember { mutableStateOf(manager.config.connections) }
     var concurrent by remember { mutableStateOf(manager.config.maxConcurrent) }
+    var silentStart by remember { mutableStateOf(manager.config.silentStart) }
     OverlayDialog(
         show = true,
         title = "设置",
@@ -988,7 +1025,14 @@ private fun SettingsDialog(manager: DownloadManager, onDismiss: () -> Unit, onTo
                 Text("$concurrent", style = MiuixTheme.textStyles.body1, color = cs.primary, fontWeight = FontWeight.Bold, modifier = Modifier.width(34.dp))
                 Slider(value = concurrent.toFloat(), onValueChange = { concurrent = it.roundToInt().coerceIn(1, 8) }, modifier = Modifier.weight(1f), valueRange = 1f..8f, steps = 6)
             }
-            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth().clickable { silentStart = !silentStart }.padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("静默启动（启动时隐藏到托盘）", style = MiuixTheme.textStyles.body1, color = cs.onSurface, modifier = Modifier.weight(1f))
+                Text(if (silentStart) "已开启" else "已关闭", style = MiuixTheme.textStyles.body1, color = if (silentStart) cs.primary else cs.onSurfaceVariantSummary, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(6.dp))
             Card(Modifier.fillMaxWidth(), cornerRadius = 14.dp, insideMargin = PaddingValues(12.dp), colors = CardDefaults.defaultColors(color = cs.secondaryContainer)) {
                 Text("提示：HLS 下载需要 ffmpeg 才能自动转封装为 MP4（未检测到时保存为 .ts）；AES-128 加密与直播流暂不支持。", style = MiuixTheme.textStyles.footnote1, color = cs.onSecondaryContainer)
             }
@@ -1000,7 +1044,7 @@ private fun SettingsDialog(manager: DownloadManager, onDismiss: () -> Unit, onTo
                     onClick = {
                         val dir = dirState.text.toString().trim()
                         if (dir.isEmpty()) return@Button
-                        manager.saveConfig(manager.config.copy(saveDir = dir, connections = connections, maxConcurrent = concurrent))
+                        manager.saveConfig(manager.config.copy(saveDir = dir, connections = connections, maxConcurrent = concurrent, silentStart = silentStart))
                         onToast("设置已保存"); onDismiss()
                     },
                     colors = ButtonDefaults.buttonColorsPrimary(),

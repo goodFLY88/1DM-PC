@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "top.dmini"
-version = "1.1.0"
+version = "1.2.0"
 
 kotlin {
     jvmToolchain(21)
@@ -31,7 +31,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "DMini"
-            packageVersion = "1.1.0"
+            packageVersion = "1.2.0"
         }
     }
 }

@@ -18,6 +18,8 @@
 - **任务管理**：支持暂停、继续、删除（可选同时删除文件）、右键菜单、双击快捷操作、打开文件/目录
 - **会话记忆**：任务列表、设置、未完成任务自动保存，下次启动直接恢复
 - **纯标准库**：运行时只需 Python 3.9+ 自带的 Tkinter，无需 `pip install` 任何包
+- **高 DPI 清晰显示**：Windows 下自动声明 Per-Monitor V2 DPI 感知并按缩放比例（125% / 150% / 200%）调整界面，不再位图拉伸发虚
+- **静默启动**：`DMini.vbs` / `main.pyw` 启动不显示控制台窗口；PyInstaller 打包使用 `--windowed` 同样无黑框
 
 ## 界面预览
 
@@ -33,8 +35,9 @@
 
 ### Windows
 
-- 双击 `run.bat` 启动（推荐，会优先使用 `pythonw` 不显示黑色控制台窗口）
-- 或在命令行执行：
+- 双击 **`DMini.vbs`** 启动（推荐：通过 `pythonw` 静默启动，不弹出黑色控制台窗口）
+- 或双击 `main.pyw`（关联 pythonw 时同样无控制台）；`run.bat` 也已改为调用 `DMini.vbs`
+- 命令行调试时可执行：
 
 ```bat
 python main.py
@@ -112,6 +115,8 @@ python -m PyInstaller --noconfirm --clean --onefile --windowed --name DMini ^
 ```
 dmini-pc/
 ├── main.py                  # 启动入口
+├── main.pyw                 # 无控制台启动入口（pythonw）
+├── DMini.vbs                # Windows 双击静默启动脚本
 ├── dmini/
 │   ├── engine.py            # 下载引擎（多线程分段、断点续传、HLS、任务调度）
 │   ├── gui.py               # Tkinter 图形界面
