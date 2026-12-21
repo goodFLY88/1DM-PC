@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "top.dmini"
-version = "1.2.0"
+version = "1.2.1"
 
 kotlin {
     jvmToolchain(21)
@@ -31,7 +31,28 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "DMini"
-            packageVersion = "1.2.0"
+            packageVersion = "1.2.1"
+            // java.net.http 不在 Compose 默认精简模块里，缺少会导致 HttpClient 启动即崩
+            modules("java.net.http")
+        }
+    }
+}
+
+// Compose 生成的 Windows .cfg 缺少 app.runtime，导致 jpackage 启动器报 Failed to launch JVM
+tasks.matching { it.name == "createDistributable" }.configureEach {
+    doLast {
+        val cfg = layout.buildDirectory
+            .file("compose/binaries/main/app/DMini/app/DMini.cfg").get().asFile
+        if (cfg.exists()) {
+            var text = cfg.readText(Charsets.UTF_8)
+            if (!text.contains("app.runtime=")) {
+                val runtimeLine = "app.runtime=\$ROOTDIR\\runtime"
+                text = text.replace("[Application]\r\n", "[Application]\r\n$runtimeLine\r\n")
+                if (!text.contains("app.runtime=")) {
+                    text = text.replace("[Application]\n", "[Application]\n$runtimeLine\n")
+                }
+                cfg.writeText(text, Charsets.UTF_8)
+            }
         }
     }
 }

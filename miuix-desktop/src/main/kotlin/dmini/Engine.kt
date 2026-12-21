@@ -25,7 +25,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
-const val APP_VERSION = "1.2.0"
+const val APP_VERSION = "1.2.1"
 private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 DMini/1.1"
 private const val MIN_SEG = 256L * 1024
 private const val CHUNK = 64 * 1024

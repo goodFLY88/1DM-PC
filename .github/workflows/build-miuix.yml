@@ -24,6 +24,17 @@ jobs:
         run: ./gradlew selfTest --no-daemon
       - name: Build Windows app image
         run: ./gradlew createDistributable --no-daemon
+      - name: Verify app image config and runtime
+        shell: pwsh
+        run: |
+          $cfg = "build/compose/binaries/main/app/DMini/app/DMini.cfg"
+          if (-not (Select-String -LiteralPath $cfg -Pattern '^app\.runtime=\$ROOTDIR\\runtime')) {
+            throw "DMini.cfg 缺少 app.runtime=$ROOTDIR\runtime"
+          }
+          $release = "build/compose/binaries/main/app/DMini/runtime/release"
+          if (-not ((Get-Content -LiteralPath $release -Raw) -match 'java\.net\.http')) {
+            throw "runtime 缺少 java.net.http 模块"
+          }
       - name: Upload DMini Windows app
         uses: actions/upload-artifact@v4
         with:
